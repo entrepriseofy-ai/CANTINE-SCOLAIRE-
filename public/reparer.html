@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Réparer l'application</title>
+<style>body{font-family:Arial,sans-serif;background:#eef6ee;margin:0;padding:30px;text-align:center;color:#123}h1{color:#0a501e}p{font-size:18px}</style></head>
+<body><h1>🔧 Réparation de l'application</h1><p id="m">Nettoyage en cours… Vos données ne sont pas effacées.</p>
+<script>
+(async()=>{try{if('serviceWorker' in navigator){const r=await navigator.serviceWorker.getRegistrations();for(const x of r)await x.unregister()}}catch(e){}
+try{if(window.caches){const k=await caches.keys();for(const x of k)await caches.delete(x)}}catch(e){}
+try{sessionStorage.clear()}catch(e){}
+document.getElementById('m').textContent='C’est réparé ✅ Ouverture de l’application…';
+setTimeout(()=>location.replace('/?r='+Date.now()),1500)})();
+</script></body></html>
