@@ -1,5 +1,5 @@
 // Cantine OFY - service worker : l'application s'ouvre même sans connexion
-const V='cantine-v39';
+const V='cantine-v40';
 const BASE=['/','/index.html','/manifest2.webmanifest','/icon3-192.png','/icon3-512.png','/icon3-maskable-512.png','/avis.jpg','/qrcode.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(BASE.map(u=>fetch(u,{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r)}).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k.startsWith('cantine-')).map(async k=>{
