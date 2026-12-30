@@ -67,6 +67,79 @@ async function verifier(req, env) {
   return page(true, "✅ Reçu authentique", `<p>Ce reçu est bien enregistré dans le registre de la cantine.</p><div class="l"><span>N° du reçu</span><b>R-${String(n).padStart(4, "0")}</b></div><div class="l"><span>Élève</span><b>${esc(k.n)}</b></div><div class="l"><span>Montant</span><b>${fmt(h.a)}</b></div><div class="l"><span>Date du paiement</span><b>${fd(h.d)}</b></div><div class="l"><span>Mois de cantine</span><b>${moL(h.m)}</b></div>`);
 }
 
+// ===== WhatsApp automatique (service officiel WhatsApp Cloud API de Meta, payant) =====
+// Éteint tant que les secrets WA_TOKEN et WA_PHONE_ID ne sont pas mis dans le Worker.
+// Modèles de message à faire approuver par Meta (catégorie « Utilité », langue fr) : voir README.md.
+const GRAPH = "https://graph.facebook.com/v21.0/";
+const waOn = (env) => !!(env.WA_TOKEN && env.WA_PHONE_ID);
+const td0 = () => new Date(Date.now() + 3600e3).toISOString().slice(0, 10); // date du jour à Niamey
+const waAuth = (req, env) => env.CANTINE_KEY && req.headers.get("x-cle") === env.CANTINE_KEY;
+async function waMedia(env, dataUrl) {
+  const m = /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
+  if (!m) throw new Error("Image du reçu manquante");
+  const bin = atob(m[2]), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  if (u8.length > 5e6) throw new Error("Image trop grande");
+  const fd = new FormData();
+  fd.append("messaging_product", "whatsapp"); fd.append("type", m[1]);
+  fd.append("file", new Blob([u8], { type: m[1] }), m[1] === "image/png" ? "recu.png" : "recu.jpg");
+  const r = await fetch(GRAPH + env.WA_PHONE_ID + "/media", { method: "POST", headers: { authorization: "Bearer " + env.WA_TOKEN }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id) throw new Error("WhatsApp a refusé l’image" + (j.error ? " : " + j.error.message : ""));
+  return j.id;
+}
+async function waTpl(env, to, name, image, vars) {
+  const body = { messaging_product: "whatsapp", to: String(to).replace(/\D/g, ""), type: "template",
+    template: { name, language: { code: env.WA_LANG || "fr" }, components: [
+      { type: "header", parameters: [{ type: "image", image }] },
+      { type: "body", parameters: vars.map((v) => ({ type: "text", text: String(v) })) }] } };
+  const r = await fetch(GRAPH + env.WA_PHONE_ID + "/messages", { method: "POST", headers: { authorization: "Bearer " + env.WA_TOKEN, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.messages) throw new Error(j.error ? j.error.message : "envoi refusé (" + r.status + ")");
+  return j.messages[0].id;
+}
+const kGet = async (env, c) => { const r = await fetch(base(env) + "/k/" + c + ".json"); return r.ok ? await r.json() : null; };
+// L'élève a-t-il toujours quelque chose à payer pour ce mois, et pas encore reçu l'avis ? (sinon on n'envoie rien)
+const encoreDu = (k, it) => k && !k.qt && (+((k.p || {})[it.m] || 0)) === (+it.p || 0) && (+((k.p || {})[it.m] || 0)) < (+(k.pr || it.pr) || 1) && !((k.av || {})[it.m]);
+async function waRappel(env, origin, it) {
+  const k = await kGet(env, it.c);
+  if (!encoreDu(k, it)) return false;
+  await waTpl(env, it.t, env.WA_TPL_RAPPEL || "rappel_cantine", { link: origin + "/avis.jpg" }, [k.n || it.n, fmt(it.r), it.e]);
+  await fetch(base(env) + "/k/" + it.c + "/av.json", { method: "PATCH", body: JSON.stringify({ [it.m]: td0() }) });
+  return true;
+}
+async function waApi(req, env, p) {
+  if (p === "/api/wa/etat") return J({ relie: waOn(env) });
+  if (req.method !== "POST" || !waAuth(req, env)) return J({ ok: false, err: "Accès refusé" }, 403);
+  if (!waOn(env)) return J({ ok: false, err: "Le service WhatsApp automatique n’est pas encore relié" }, 503);
+  const m = (await (await fetch(base(env) + "/m.json")).json()) || {};
+  let b = {}; try { b = await req.json(); } catch {}
+  if (p === "/api/wa/recu") {
+    if (!m.wrc) return J({ ok: false, err: "Le reçu automatique est éteint" }, 409);
+    if (!b.t || !b.c) return J({ ok: false, err: "Numéro manquant" }, 400);
+    const id = await waMedia(env, b.img);
+    const mid = await waTpl(env, b.t, env.WA_TPL_RECU || "recu_cantine", { id }, [b.n, fmt(+b.a || 0), "R-" + String(+b.no || 0).padStart(4, "0")]);
+    return J({ ok: true, id: mid });
+  }
+  if (p === "/api/wa/rappels") {
+    const origin = new URL(req.url).origin, ok_l = [], err_l = [];
+    for (const it of (Array.isArray(b.l) ? b.l : []).slice(0, 300)) {
+      try { if (await waRappel(env, origin, it)) ok_l.push(it.c); } catch (e) { err_l.push(it.n + " (" + e.message + ")"); }
+    }
+    return J({ ok: true, ok_l, err_l });
+  }
+  return J({ ok: false, err: "Inconnu" }, 404);
+}
+// Chaque matin : rappels automatiques (seulement si le service est relié ET l'option allumée dans l'appli)
+async function waMatin(env) {
+  if (!waOn(env)) return;
+  const m = (await (await fetch(base(env) + "/m.json")).json()) || {};
+  if (!m.wra || !Array.isArray(m.waq)) return;
+  const hier = new Date(Date.now() + 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
+  const origin = env.ORIGIN || "https://cantine-ofy.entrepriseofy.workers.dev";
+  for (const it of m.waq) { if (!it || !it.c || !it.t || (it.j || "") < hier) continue; try { await waRappel(env, origin, it); } catch (e) {} }
+}
+
 async function fichier(req, ctx) {
   const u = new URL(req.url);
   let p = u.pathname;
@@ -89,10 +162,12 @@ export default {
       if (p === "/api/connexion") return await connexion(req, env);
       if (p === "/api/sauvegardes") return await sauvegardes(req, env);
       if (p === "/verifier") return await verifier(req, env);
+      if (p.startsWith("/api/wa/")) return await waApi(req, env, p);
       return await fichier(req, ctx);
     } catch (e) { return new Response("Erreur : " + (e && e.message), { status: 500 }); }
   },
   async scheduled(ev, env, ctx) {
+    if (ev.cron === "0 7 * * *") { ctx.waitUntil(waMatin(env)); return; } // 8 h à Niamey : rappels WhatsApp automatiques
     ctx.waitUntil(sauvegarder(env, new Date(Date.now() + 3600e3).toISOString().slice(0, 10)));
   },
 };

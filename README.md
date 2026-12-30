@@ -8,3 +8,18 @@ Application de gestion de la cantine scolaire OFY Livraison (élèves, paiements
   `/api/connexion`, `/api/sauvegardes`, `/verifier` et la sauvegarde automatique chaque nuit (KV `cantine-sauvegardes`).
 - Les données sont dans Firebase Realtime Database ; l'adresse et la clé sont des variables secrètes du Worker.
 - Nouvelle version : modifier `public/`, augmenter `public/version.json` et `APP_V` dans `public/index.html`, puis pousser sur `main`. Les téléphones se mettent à jour tout seuls.
+
+## WhatsApp automatique (prêt, pas encore relié)
+
+L'appli (Bilan → « 🤖 WhatsApp automatique ») a deux options, grisées tant que le Worker n'a pas les secrets :
+- **Rappel automatique** : chaque matin à 8 h (Niamey), l'avis part aux parents qui n'ont pas payé, `avd` jours (3 par défaut) après la date de paiement, une fois par mois. Le Worker revérifie chaque élève dans Firebase avant l'envoi : s'il a payé quelque chose depuis, rien ne part.
+- **Reçu automatique** : dès qu'un paiement est enregistré, l'image du reçu part sur le WhatsApp du parent.
+- Le bouton « Rappeler tous ceux qui n'ont pas payé » envoie alors tout d'un coup au lieu d'afficher les parents un par un.
+
+Pour relier (WhatsApp Cloud API de Meta, payant au message) :
+1. Compte Meta Business d'Entreprise OFY + application WhatsApp, numéro de la cantine relié (« coexistence » pour garder l'appli WhatsApp Business sur le téléphone, si Meta la propose pour le Niger), moyen de paiement dans Meta.
+2. Deux modèles de message, catégorie « Utilité », langue `fr`, en-tête **image** :
+   - `rappel_cantine` : « Bonjour chers parents de {{1}}. Petit rappel amical de la Cantine scolaire OFY Livraison (Madaoua) : le paiement de la cantine est attendu depuis le {{3}}. Montant à régler : {{2}}. Vous pouvez payer par MyNita, Amana ou Wave, ou appeler le 96 24 70 13. Si vous avez déjà payé, merci de ne pas tenir compte de ce message. Merci pour votre confiance ! »
+   - `recu_cantine` : « Bonjour chers parents de {{1}}. Merci pour votre paiement de {{2}} à la Cantine scolaire OFY Livraison. Voici votre reçu N° {{3}}. Merci pour votre confiance ! »
+3. Secrets du Worker `cantine-ofy` : `WA_TOKEN` (jeton permanent), `WA_PHONE_ID` (identifiant du numéro). Facultatif : `WA_LANG`, `WA_TPL_RAPPEL`, `WA_TPL_RECU`, `ORIGIN`.
+4. Déployer `worker/worker.js` et ajouter le déclencheur cron `0 7 * * *` (en plus de celui de la sauvegarde de nuit).
