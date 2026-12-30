@@ -1,5 +1,5 @@
 // Cantine OFY - service worker : l'application s'ouvre même sans connexion
-const V='cantine-v41';
+const V='cantine-v50';
 const BASE=['/','/index.html','/manifest2.webmanifest','/icon3-192.png','/icon3-512.png','/icon3-maskable-512.png','/avis.jpg','/qrcode.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(BASE.map(u=>fetch(u,{cache:'no-store'}).then(r=>{if(r.ok)return c.put(u,r)}).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k.startsWith('cantine-')).map(async k=>{
@@ -13,6 +13,8 @@ self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method
   if(page){
     // page : réseau si rapide (4 s), sinon la copie gardée sur le téléphone
     const cle='/index.html',net=fetch(r,{cache:'no-store'}).then(res=>{if(res&&res.ok){const cp=res.clone();caches.open(V).then(c=>c.put(cle,cp)).catch(()=>{})}return res});
+    // réseau lent : on montre la copie du téléphone, mais on finit quand même de télécharger la nouvelle page pour la prochaine ouverture
+    e.waitUntil(net.then(()=>{},()=>{}));
     e.respondWith(delai(net,4000).catch(async()=>{const m=await caches.match(cle)||await caches.match('/',{ignoreSearch:true});if(m)return m;return net}));
     return}
   // images, icônes, scripts : copie du téléphone d'abord, mise à jour en arrière-plan
