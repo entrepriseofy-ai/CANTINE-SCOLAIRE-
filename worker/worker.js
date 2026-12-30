@@ -100,7 +100,9 @@ async function waTpl(env, to, name, image, vars) {
 }
 const kGet = async (env, c) => { const r = await fetch(base(env) + "/k/" + c + ".json"); return r.ok ? await r.json() : null; };
 // L'élève a-t-il toujours quelque chose à payer pour ce mois, et pas encore reçu l'avis ? (sinon on n'envoie rien)
-const encoreDu = (k, it) => k && !k.qt && (+((k.p || {})[it.m] || 0)) === (+it.p || 0) && (+((k.p || {})[it.m] || 0)) < (+(k.pr || it.pr) || 1) && !((k.av || {})[it.m]);
+const totPaye = (k) => (Array.isArray(k.h) ? k.h : Object.values(k.h || {})).reduce((s, h) => s + (h && h.a > 0 ? h.a : 0), 0);
+// Rien ne part si un paiement a été noté depuis (sur n'importe quel mois), si le mois est payé, déjà avisé ou décoché « pas de rappel ».
+const encoreDu = (k, it) => k && !k.qt && (+((k.p || {})[it.m] || 0)) === (+it.p || 0) && (it.tp == null || totPaye(k) === +it.tp) && (+((k.p || {})[it.m] || 0)) < (+(k.pr || it.pr) || 1) && !((k.av || {})[it.m]) && !((k.nr || {})[it.m]);
 async function waRappel(env, origin, it) {
   const k = await kGet(env, it.c);
   if (!encoreDu(k, it)) return false;

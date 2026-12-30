@@ -19,7 +19,7 @@ L'appli (Bilan → « 🤖 WhatsApp automatique ») a deux options, grisées tan
 Pour relier (WhatsApp Cloud API de Meta, payant au message) :
 1. Compte Meta Business d'Entreprise OFY + application WhatsApp, numéro de la cantine relié (« coexistence » pour garder l'appli WhatsApp Business sur le téléphone, si Meta la propose pour le Niger), moyen de paiement dans Meta.
 2. Deux modèles de message, catégorie « Utilité », langue `fr`, en-tête **image** :
-   - `rappel_cantine` : « Bonjour chers parents de {{1}}. Petit rappel amical de la Cantine scolaire OFY Livraison (Madaoua) : le paiement de la cantine est attendu depuis le {{3}}. Montant à régler : {{2}}. Vous pouvez payer par MyNita, Amana ou Wave, ou appeler le 96 24 70 13. Si vous avez déjà payé, merci de ne pas tenir compte de ce message. Merci pour votre confiance ! »
+   - `rappel_cantine` : « Bonjour chers parents de {{1}}. Petit rappel amical de la Cantine scolaire OFY Livraison (Madaoua) : le paiement de la cantine est attendu depuis le {{3}}. Montant à régler : {{2}}. Vous pouvez payer par MyNita, Amana ou Wave, ou appeler le 96 24 70 13. Si vous avez déjà payé, merci de nous répondre « payé » : nous vérifions tout de suite. Merci pour votre confiance ! »
    - `recu_cantine` : « Bonjour chers parents de {{1}}. Merci pour votre paiement de {{2}} à la Cantine scolaire OFY Livraison. Voici votre reçu N° {{3}}. Merci pour votre confiance ! »
 3. Secrets du Worker `cantine-ofy` : `WA_TOKEN` (jeton permanent), `WA_PHONE_ID` (identifiant du numéro). Facultatif : `WA_LANG`, `WA_TPL_RAPPEL`, `WA_TPL_RECU`, `ORIGIN`.
 4. Déployer `worker/worker.js` et ajouter le déclencheur cron `0 7 * * *` (en plus de celui de la sauvegarde de nuit).
