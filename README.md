@@ -21,5 +21,7 @@ Pour relier (WhatsApp Cloud API de Meta, payant au message) :
 2. Deux modèles de message, catégorie « Utilité », langue `fr`, en-tête **image** :
    - `rappel_cantine` : « Bonjour chers parents de {{1}}. Petit rappel amical de la Cantine scolaire OFY Livraison (Madaoua) : le paiement de la cantine est attendu depuis le {{3}}. Montant à régler : {{2}}. Vous pouvez payer par MyNita, Amana ou Wave, ou appeler le 96 24 70 13. Si vous avez déjà payé, merci de nous répondre « payé » : nous vérifions tout de suite. Merci pour votre confiance ! »
    - `recu_cantine` : « Bonjour chers parents de {{1}}. Merci pour votre paiement de {{2}} à la Cantine scolaire OFY Livraison. Voici votre reçu N° {{3}}. Merci pour votre confiance ! »
+   - `rentree_cantine` (facultatif, annonce ; Meta peut le classer « Marketing », ≈ 0,0225 $ par message) : « Bonjour chers parents de {{1}}. La Cantine scolaire OFY Livraison reprend le service le {{2}}. Récréation à 10 h et repas de midi à 12 h. Pour toute question, appelez le 96 24 70 13. Merci pour votre confiance ! »
+   Sans vérification de l'entreprise par Meta, un numéro peut écrire à 250 personnes différentes par jour : assez pour la cantine.
 3. Secrets du Worker `cantine-ofy` : `WA_TOKEN` (jeton permanent), `WA_PHONE_ID` (identifiant du numéro). Facultatif : `WA_LANG`, `WA_TPL_RAPPEL`, `WA_TPL_RECU`, `ORIGIN`.
 4. Déployer `worker/worker.js` et ajouter le déclencheur cron `0 7 * * *` (en plus de celui de la sauvegarde de nuit).
